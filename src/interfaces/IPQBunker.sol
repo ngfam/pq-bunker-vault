@@ -61,13 +61,16 @@ interface IPQBunker {
     /// @notice Registers an unlock script hash, committing to a recipient without revealing the
     /// unlock secret.
     /// @dev Owner only, and only while registration is open. Registrations cannot be removed.
-    /// Registering the same hash again succeeds and still increments `countRegistered`.
+    /// Registering the same hash again succeeds and changes nothing. The bunker does not expose
+    /// how many hashes are registered, or whether any is: check a specific hash with `registered`.
     /// @param hUnlockScript keccak256(abi.encodePacked(sUnlock, recipient)).
     function register(bytes32 hUnlockScript) external;
 
     /// @notice Permanently closes registration by revealing the seal secret.
-    /// @dev Owner only. Requires at least one registration. Wait for this call to be finalized
-    /// before calling `unlock`, since `unlock` reveals the unlock secret.
+    /// @dev Owner only. Requires at least one registration, but does not check which: verify
+    /// with `registered` that the intended hUnlockScript is there first, since closing is final.
+    /// Wait for this call to be finalized before calling `unlock`, since `unlock` reveals the
+    /// unlock secret.
     /// @param sSeal The preimage of `hsSeal`.
     function closeRegistration(bytes32 sSeal) external;
 
@@ -101,12 +104,9 @@ interface IPQBunker {
     /// @return True until `closeRegistration` succeeds, false forever after.
     function open() external view returns (bool);
 
-    /// @notice The number of successful `register` calls.
-    /// @return The count, which includes repeated registrations of the same hash.
-    function countRegistered() external view returns (uint256);
-
     /// @notice Whether an unlock script hash has been registered.
-    /// @dev Check this before closing registration, since closing is final.
+    /// @dev This is the only way to inspect registrations. Check your own hash here before
+    /// closing registration, since closing is final.
     /// @param hUnlockScript The hash to look up.
     /// @return True if `hUnlockScript` was registered.
     function registered(bytes32 hUnlockScript) external view returns (bool);

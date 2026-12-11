@@ -47,8 +47,9 @@ The factory exposes:
 - **Use fresh secrets for every bunker and chain.** A revealed `sUnlock` exposes any other
   still-open bunker that shares it. The factory only catches reuse among its own bunkers.
 - **Fund a bunker only after its creation is finalized,** not at its previewed address.
-- **Sealing is final.** Check `registered(hUnlockScript)` before sealing; a missing script or lost
-  secret means the funds are unrecoverable.
+- **Sealing is final.** Check `registered(hUnlockScript)` for your own hash before sealing; a
+  missing script or lost secret means the funds are unrecoverable. The bunker deliberately does
+  not expose whether, or how many, hashes are registered in general.
 - **All actions are owner-only,** so arbitrary addresses cannot spam registrations of many
   hashes, which would increase the chance of one being broken before an exploiter obtains the
   owner's key.

@@ -223,7 +223,8 @@ contract PQBunkerE2ETest is Test {
             vm.stopPrank();
 
             assertFalse(v.bunker.open());
-            assertEq(v.bunker.countRegistered(), i == correctIndex ? DECOYS + 1 : DECOYS);
+            // The only thing a user can check is whether their own hash is registered.
+            assertEq(v.bunker.registered(keccak256(abi.encodePacked(v.sUnlock, recipient))), i == correctIndex);
         }
     }
 

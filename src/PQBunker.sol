@@ -32,10 +32,14 @@ import {IPQBunker} from "./interfaces/IPQBunker.sol";
 contract PQBunker is IPQBunker {
     using SafeERC20 for IERC20;
 
-    /// @dev Both fields share one storage slot. `_closed` starts false, so a new bunker needs no
-    /// storage write at creation.
+    /// @dev Both flags share one storage slot and start false, so a new bunker needs no storage
+    /// write at creation.
     bool private _closed;
-    uint248 private _countRegistered;
+
+    /// @dev Whether at least one hash has been registered. Only used to stop registration being
+    /// closed while empty. Deliberately private with no getter: knowing that "some" hash is
+    /// registered says nothing useful, so callers must check their own hash with `registered`.
+    bool private _atLeastOneRegistered;
 
     /// @inheritdoc IPQBunker
     mapping(bytes32 hUnlockScript => bool) public registered;
@@ -47,9 +51,7 @@ contract PQBunker is IPQBunker {
         if (msg.sender != owner_) revert NotOwner();
 
         registered[hUnlockScript] = true;
-        unchecked {
-            ++_countRegistered;
-        }
+        _atLeastOneRegistered = true;
         emit Registered(hUnlockScript);
     }
 
@@ -57,7 +59,7 @@ contract PQBunker is IPQBunker {
     function closeRegistration(bytes32 sSeal) external {
         (address owner_, bytes32 hsSeal_,) = _args();
         if (msg.sender != owner_) revert NotOwner();
-        if (_countRegistered == 0) revert NothingRegistered();
+        if (!_atLeastOneRegistered) revert NothingRegistered();
         if (keccak256(abi.encodePacked(sSeal)) != hsSeal_) revert InvalidSeal();
 
         _closed = true;
@@ -94,11 +96,6 @@ contract PQBunker is IPQBunker {
     /// @inheritdoc IPQBunker
     function open() external view returns (bool) {
         return !_closed;
-    }
-
-    /// @inheritdoc IPQBunker
-    function countRegistered() external view returns (uint256) {
-        return _countRegistered;
     }
 
     /// @dev Sends the bunker's full balance of each token to `recipient`, skipping zero balances.

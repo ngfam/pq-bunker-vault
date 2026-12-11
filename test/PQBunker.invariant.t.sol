@@ -22,7 +22,7 @@ contract BunkerHandler is Test {
     // What the handler knows to be true, independently of the bunker's own storage.
     uint256 public totalDeposited;
     bool public closed;
-    uint256 public countAtClose;
+    bool public anyRegistered;
     mapping(address candidate => bool) public isRegisteredRecipient;
     mapping(bytes32 hash => bool) public everRegistered;
     bytes32[] public rejectedHashes;
@@ -30,6 +30,7 @@ contract BunkerHandler is Test {
     // Things that must never happen.
     bool public registeredAfterClose;
     bool public closedWithWrongSeal;
+    bool public closedWithNothingRegistered;
     bool public unlockedWhileOpen;
     bool public unlockedWithWrongSecret;
     bool public unlockedToUnregistered;
@@ -78,10 +79,8 @@ contract BunkerHandler is Test {
         vm.prank(owner);
         try bunker.closeRegistration(correctSeal ? S_SEAL : WRONG_SECRET) {
             if (!correctSeal) closedWithWrongSeal = true;
-            if (!closed) {
-                closed = true;
-                countAtClose = bunker.countRegistered();
-            }
+            if (!anyRegistered) closedWithNothingRegistered = true;
+            closed = true;
         } catch {}
     }
 
@@ -126,6 +125,7 @@ contract BunkerHandler is Test {
         try bunker.register(hash) {
             if (closed) registeredAfterClose = true;
             everRegistered[hash] = true;
+            anyRegistered = true;
             ok = true;
         } catch {
             if (!everRegistered[hash]) rejectedHashes.push(hash);
@@ -183,9 +183,6 @@ contract PQBunkerInvariantTest is Test {
     /// @dev Once sealed, the bunker never reopens and its set of registrations never changes.
     function invariant_SealIsFinal() public view {
         assertEq(bunker.open(), !handler.closed());
-        if (handler.closed()) {
-            assertEq(bunker.countRegistered(), handler.countAtClose(), "registration count changed after seal");
-        }
         assertFalse(handler.registeredAfterClose(), "registered after seal");
         for (uint256 i = 0; i < handler.rejectedHashesLength(); ++i) {
             assertFalse(bunker.registered(handler.rejectedHashes(i)), "rejected hash is registered");
@@ -195,6 +192,7 @@ contract PQBunkerInvariantTest is Test {
     /// @dev No guard was ever bypassed.
     function invariant_GuardsHold() public view {
         assertFalse(handler.closedWithWrongSeal(), "sealed with wrong seal");
+        assertFalse(handler.closedWithNothingRegistered(), "sealed with nothing registered");
         assertFalse(handler.unlockedWhileOpen(), "unlocked while open");
         assertFalse(handler.unlockedWithWrongSecret(), "unlocked with wrong secret");
         assertFalse(handler.unlockedToUnregistered(), "unlocked to unregistered recipient");

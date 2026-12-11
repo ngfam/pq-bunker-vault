@@ -66,7 +66,6 @@ contract PQBunkerTest is Test {
         assertEq(bunker.hsSeal(), HS_SEAL);
         assertEq(bunker.hsUnlock(), HS_UNLOCK);
         assertTrue(bunker.open());
-        assertEq(bunker.countRegistered(), 0);
     }
 
     function testFuzz_InitialState(address _owner, bytes32 _hsSeal, bytes32 _hsUnlock) public {
@@ -84,7 +83,6 @@ contract PQBunkerTest is Test {
         assertEq(b.hsSeal(), _hsSeal);
         assertEq(b.hsUnlock(), _hsUnlock);
         assertTrue(b.open());
-        assertEq(b.countRegistered(), 0);
     }
 
     /// @dev Each clone has its own storage: state changes in one bunker do not leak into another.
@@ -96,7 +94,6 @@ contract PQBunkerTest is Test {
 
         assertFalse(bunker.open());
         assertTrue(other.open());
-        assertEq(other.countRegistered(), 0);
         assertFalse(other.registered(_hScript(S_UNLOCK, recipient)));
     }
 
@@ -112,21 +109,40 @@ contract PQBunkerTest is Test {
         vm.prank(owner);
         bunker.register(h);
 
-        assertEq(bunker.countRegistered(), 1);
         assertTrue(bunker.open());
         assertTrue(bunker.registered(h));
         assertFalse(bunker.registered(keccak256("other")));
     }
 
-    function test_Register_CountsEveryCall() public {
+    function test_Register_SameHashTwice() public {
+        bytes32 a = keccak256("a");
+        bytes32 b = keccak256("b");
+
         vm.startPrank(owner);
-        bunker.register(keccak256("a"));
-        bunker.register(keccak256("b"));
-        // Registering the same hash again still bumps the counter.
-        bunker.register(keccak256("b"));
+        bunker.register(a);
+        bunker.register(b);
+        // Registering the same hash again succeeds, emits again and changes nothing.
+        vm.expectEmit(address(bunker));
+        emit IPQBunker.Registered(b);
+        bunker.register(b);
         vm.stopPrank();
 
-        assertEq(bunker.countRegistered(), 3);
+        assertTrue(bunker.registered(a));
+        assertTrue(bunker.registered(b));
+    }
+
+    /// @dev Each hash is tracked on its own: registering one says nothing about another.
+    function test_Register_OnlyAffectsItsOwnHash() public {
+        bytes32 mine = _hScript(S_UNLOCK, recipient);
+        bytes32 other = _hScript(S_UNLOCK, stranger);
+        assertFalse(bunker.registered(mine));
+        assertFalse(bunker.registered(other));
+
+        vm.prank(owner);
+        bunker.register(other);
+
+        assertTrue(bunker.registered(other));
+        assertFalse(bunker.registered(mine));
     }
 
     function test_Register_RevertWhen_NotOwner() public {
@@ -134,7 +150,7 @@ contract PQBunkerTest is Test {
         vm.expectRevert(IPQBunker.NotOwner.selector);
         bunker.register(keccak256("a"));
 
-        assertEq(bunker.countRegistered(), 0);
+        assertFalse(bunker.registered(keccak256("a")));
     }
 
     function test_Register_RevertWhen_Closed() public {
@@ -144,7 +160,7 @@ contract PQBunkerTest is Test {
         vm.expectRevert(IPQBunker.RegistrationIsClosed.selector);
         bunker.register(keccak256("late"));
 
-        assertEq(bunker.countRegistered(), 1);
+        assertFalse(bunker.registered(keccak256("late")));
     }
 
     function test_Register_RevertWhen_ClosedAndNotOwner() public {

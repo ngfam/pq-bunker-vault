@@ -35,7 +35,6 @@ contract PQBunkerFactoryTest is Test {
         assertEq(bunker.hsSeal(), HS_SEAL);
         assertEq(bunker.hsUnlock(), HS_UNLOCK);
         assertTrue(bunker.open());
-        assertEq(bunker.countRegistered(), 0);
     }
 
     function test_Create_EmitsBunkerCreatedWithReturnedAddress() public {
@@ -184,7 +183,6 @@ contract PQBunkerFactoryTest is Test {
         vm.stopPrank();
 
         assertTrue(impl.open());
-        assertEq(impl.countRegistered(), 0);
     }
 
     /*//////////////////////////////////////////////////////////////
